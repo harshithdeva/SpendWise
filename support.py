@@ -24,15 +24,6 @@ def connect_db():
     return conn, conn.cursor()
 
 
-# MySQL version of connect_db. If you switch to it, the queries need %s instead
-# of ? and the CREATE TABLE statements in init_db need MySQL syntax.
-# import mysql.connector  # pip install mysql-connector-python==8.0.31
-# def connect_db(host="localhost", user="root", passwd="123456", port=3306, database='expense',
-#                auth_plugin='mysql_native_password'):
-#     conn = mysql.connector.connect(host=host, user=user, passwd=passwd, port=port, database=database,
-#                                    auth_plugin=auth_plugin)
-#     return conn, conn.cursor()
-
 
 def close_db(connection, cursor):
     cursor.close()
