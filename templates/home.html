@@ -187,7 +187,7 @@
     <!-- Header/Navbar -->
     <div class="gradient-header p-3 d-flex justify-content-between align-items-center">
         <h5 class="m-0" style="font-weight:400;">
-            <a href="/" class="text-white" style="text-decoration:none;">SpendWise - Kenway</a>
+            <a href="/" class="text-white" style="text-decoration:none;">SpendWise - {{ user_name }}</a>
         </h5>
         <nav>
             <a class="text-white mx-2" href="/home">Home</a>
@@ -288,7 +288,7 @@
                                         <td>
                                             <!-- Edit Button -->
                                             <button class="btn btn-sm btn-warning"
-                                                onclick="openEditModal({{ row[0] }}, '{{ row[2] }}', '{{ row[3] }}', '{{ row[4] }}', '{{ row[5] }}')">
+                                                onclick='openEditModal({{ row[0] }}, {{ row[2] | tojson }}, {{ row[3] | tojson }}, {{ row[4] | tojson }}, {{ row[5] | tojson }})'>
                                                 Edit
                                             </button>
                                             <!-- Delete Button -->
@@ -346,7 +346,7 @@
                                         <option value="Investment">Investment</option>
                                         <option value="Saving">Saving</option>
                                     </select>
-                                    <input type="number" class="form-control my-1" id="amount" name="amount" placeholder="Enter Amount" required>
+                                    <input type="number" class="form-control my-1" id="amount" name="amount" min="1" placeholder="Enter Amount" required>
                                     <select class="form-control my-1" name="notes" id="notes" required>
                                         <option selected hidden value="">Select...</option>
                                     </select>
@@ -376,11 +376,16 @@
                             </div>
                             <div class="form-group">
                                 <label for="editExpenseType">Expense Type</label>
-                                <input type="text" class="form-control" id="editExpenseType" name="expense" required>
+                                <select class="form-control" id="editExpenseType" name="expense" required>
+                                    <option value="Earning">Earning</option>
+                                    <option value="Spend">Spend</option>
+                                    <option value="Investment">Investment</option>
+                                    <option value="Saving">Saving</option>
+                                </select>
                             </div>
                             <div class="form-group">
                                 <label for="editAmount">Amount</label>
-                                <input type="number" class="form-control" id="editAmount" name="amount" required>
+                                <input type="number" class="form-control" id="editAmount" name="amount" min="1" required>
                             </div>
                             <div class="form-group">
                                 <label for="editNote">Note</label>
@@ -441,10 +446,10 @@
                             {% for month in monthly_data %}
                             <tr>
                                 <td>{{ month['Month'] }}</td>
-                                <td>{{ month['Earning'] }}</td>
-                                <td>{{ month['Spend'] }}</td>
-                                <td>{{ month['Investment'] }}</td>
-                                <td>{{ month['Saving'] }}</td>
+                                <td>{{ month.get('Earning', 0) }}</td>
+                                <td>{{ month.get('Spend', 0) }}</td>
+                                <td>{{ month.get('Investment', 0) }}</td>
+                                <td>{{ month.get('Saving', 0) }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -482,7 +487,9 @@
                             {% for goal in goals %}
                             <div class="d-flex align-items-center py-2" style="border-bottom: 1px solid #f0f0f0; {% if loop.last %}border-bottom: none;{% endif %}">
                                 <div style="font-size: 1.7rem; width: 38px; text-align: center;">
-                                    {% if goal['status']=='increased' %}
+                                    {% if goal['status']=='unchanged' %}
+                                        <span class="text-muted">&ndash;</span>
+                                    {% elif goal['status']=='increased' %}
                                         {% if goal['type']=='Spend' %}
                                             <span style="color:#e74c3c;">&#128078;</span>
                                         {% else %}
@@ -499,7 +506,15 @@
                                 <div>
                                     <span style="font-weight:600;">{{ goal['type'] }}</span>
                                     <span class="ml-2" style="font-weight:500;">{{ goal['value'] }}</span><br>
-                                    <small class="text-muted">{{ goal['status'] }} by {{ goal['percent'] }}% in this month.</small>
+                                    <small class="text-muted">
+                                        {% if goal['status']=='unchanged' %}
+                                            unchanged from last month.
+                                        {% elif goal['percent'] is none %}
+                                            nothing recorded last month.
+                                        {% else %}
+                                            {{ goal['status'] }} by {{ goal['percent'] }}% in this month.
+                                        {% endif %}
+                                    </small>
                                 </div>
                             </div>
                             {% endfor %}
@@ -561,7 +576,7 @@
                 <a href="/" class="mb-3 me-2 mb-md-0 text-muted text-decoration-none lh-1">
                     <svg class="bi" width="30" height="24"><use xlink:href="#bootstrap"/></svg>
                 </a>
-                <span class="text-muted">&copy; 2025 SpendWise | All rights reserved</span>
+                <span class="text-muted">&copy; {{ current_year }} SpendWise | All rights reserved</span>
             </div>
         </footer>
     </div>
@@ -573,9 +588,11 @@
                 }, 3000);
     </script>
     <script type="text/javascript">
+        {% if session_warning_ms %}
         setTimeout(function() {
             alert("Your session will expire soon. Please save your work.");
-        }, 17 * 60 * 1000); // 17 minutes
+        }, {{ session_warning_ms }});
+        {% endif %}
     </script>
 
     <script>
@@ -682,31 +699,25 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.3.1/dist/js/bootstrap.min.js" integrity="sha384-JjSmVgyd0p3pXB1rRibZUAYoIIy6OrQ6VrjIEaFf/nJGzIxFDsf4x0xIM+B07jRM" crossorigin="anonymous"></script>
     <script src="https://cdn.plot.ly/plotly-3.0.1.min.js"></script>
     <script type="text/javascript">
-        // Bar chart
-        var barData = JSON.parse('{{ bar | safe }}');
-        Plotly.newPlot('bar', barData.data, barData.layout);
+        // Draw a chart, or show a placeholder when there is no data for it
+        function drawChart(elementId, chartJson) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+            const chart = JSON.parse(chartJson);
+            if (chart && chart.data && chart.layout) {
+                Plotly.newPlot(element, chart.data, chart.layout);
+            } else {
+                element.innerHTML = '<p class="text-center text-muted my-4">No data yet</p>';
+            }
+        }
 
-        // Stacked bar chart
-        var stackBarData = JSON.parse('{{ stack_bar | safe }}');
-        Plotly.newPlot('stack', stackBarData.data, stackBarData.layout);
-
-        // Pie charts
-        var pie1 = JSON.parse('{{ pie1 | safe }}');
-        Plotly.newPlot('pie11', pie1.data, pie1.layout);
-
-        var pie2 = JSON.parse('{{ pie2 | safe }}');
-        Plotly.newPlot('pie22', pie2.data, pie2.layout);
-
-        var pie3 = JSON.parse('{{ pie3 | safe }}');
-        Plotly.newPlot('pie33', pie3.data, pie3.layout);
-
-        var pie4 = JSON.parse('{{ pie4 | safe }}');
-        Plotly.newPlot('pie44', pie4.data, pie4.layout);
-
-        var pie5 = JSON.parse('{{ pie5 | safe }}');
-        Plotly.newPlot('pie55', pie5.data, pie5.layout);
-
-        var pie6 = JSON.parse('{{ pie6 | safe }}');
-        Plotly.newPlot('pie66', pie6.data, pie6.layout);
+        drawChart('bar', {{ bar | tojson }});
+        drawChart('stack', {{ stack_bar | tojson }});
+        drawChart('pie11', {{ pie1 | tojson }});
+        drawChart('pie22', {{ pie2 | tojson }});
+        drawChart('pie33', {{ pie3 | tojson }});
+        drawChart('pie44', {{ pie4 | tojson }});
+        drawChart('pie55', {{ pie5 | tojson }});
+        drawChart('pie66', {{ pie6 | tojson }});
     </script>
 </html>

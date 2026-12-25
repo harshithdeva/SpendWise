@@ -59,7 +59,7 @@
     <!-- Header/Navbar -->
     <div class="gradient-header p-3 d-flex justify-content-between align-items-center">
         <h5 class="m-0" style="font-weight:400;">
-            <a href="/" class="text-white" style="text-decoration:none;">SpendWise - Kenway</a>
+            <a href="/" class="text-white" style="text-decoration:none;">SpendWise - {{ user_name }}</a>
         </h5>
         <nav>
             <a class="text-white mx-2" href="/home">Home</a>
@@ -116,9 +116,11 @@
     </div>
 
     <script type="text/javascript">
+        {% if session_warning_ms %}
         setTimeout(function() {
             alert("Your session will expire soon. Please save your work.");
-        }, 17 * 60 * 1000); // 17 minutes
+        }, {{ session_warning_ms }});
+        {% endif %}
     </script>
 
     <!-- Scripts (unchanged) -->
@@ -130,21 +132,25 @@
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
     <script src="https://cdn.jsdelivr.net/gh/habibmhamadi/multi-select-tag/dist/js/multi-select-tag.js"></script>
     <script type='text/javascript'>
-        var bar = JSON.parse('{{bar | safe}}');
-        var pie = JSON.parse('{{pie | safe}}');
-        var line_graph = JSON.parse('{{line | safe}}');
-        var scatter_graph = JSON.parse('{{scatter | safe}}');
-        var heat_graph = JSON.parse('{{heat | safe}}');
-        var month_graph = JSON.parse('{{month_bar | safe}}');
-        var sun_graph = JSON.parse('{{sun | safe}}');
+        // Draw a chart, or show a placeholder when there is no data for it
+        function drawChart(elementId, chartJson) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+            const chart = JSON.parse(chartJson);
+            if (chart && chart.data && chart.layout) {
+                Plotly.newPlot(element, chart.data, chart.layout);
+            } else {
+                element.innerHTML = '<p class="text-center text-muted my-4">No data yet</p>';
+            }
+        }
 
-        if(pie && pie.data && pie.layout) Plotly.newPlot('pie', pie.data, pie.layout);
-        if(bar && bar.data && bar.layout) Plotly.newPlot('stack_bar', bar.data, bar.layout);
-        if(line_graph && line_graph.data && line_graph.layout) Plotly.newPlot('line', line_graph.data, line_graph.layout);
-        if(scatter_graph && scatter_graph.data && scatter_graph.layout) Plotly.newPlot('scatter', scatter_graph.data, scatter_graph.layout);
-        if(heat_graph && heat_graph.data && heat_graph.layout) Plotly.newPlot('heat', heat_graph.data, heat_graph.layout);
-        if(month_graph && month_graph.data && month_graph.layout) Plotly.newPlot('month_bar', month_graph.data, month_graph.layout);
-        if(sun_graph && sun_graph.data && sun_graph.layout) Plotly.newPlot('sun', sun_graph.data, sun_graph.layout);
+        drawChart('pie', {{ pie | tojson }});
+        drawChart('stack_bar', {{ bar | tojson }});
+        drawChart('line', {{ line | tojson }});
+        drawChart('scatter', {{ scatter | tojson }});
+        drawChart('heat', {{ heat | tojson }});
+        drawChart('month_bar', {{ month_bar | tojson }});
+        drawChart('sun', {{ sun | tojson }});
     </script>
 </body>
 </html>

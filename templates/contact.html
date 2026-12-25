@@ -76,6 +76,14 @@
       font-size: 1rem;
     }
 
+    .contact-form .flash {
+      margin: 0 0 1rem;
+      padding: 0.75rem;
+      background: #fff3cd;
+      color: #856404;
+      border-radius: 4px;
+    }
+
     .contact-form button {
       width: 100%;
       background-color: #2ecc71;
@@ -129,27 +137,24 @@
     </div>
 
     <div class="contact-form">
-      <form>
-        <input type="text" placeholder="Your Name" required />
-        <input type="email" placeholder="Email Address" required />
-        <input type="text" placeholder="Phone Number" />
-        <input type="text" placeholder="Subject" />
-        <textarea rows="6" placeholder="Your Message..." required></textarea>
+      {% for message in get_flashed_messages() %}
+      <p class="flash" role="alert">{{ message }}</p>
+      {% endfor %}
+      <form method="POST" action="/feedback">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="text" name="name" placeholder="Your Name" required />
+        <input type="email" name="email" placeholder="Email Address" required />
+        <input type="text" name="phone" placeholder="Phone Number" />
+        <input type="text" name="sub" placeholder="Subject" />
+        <textarea name="message" rows="6" placeholder="Your Message..." required></textarea>
         <button type="submit">SUBMIT</button>
       </form>
     </div>
   </div>
 
   <footer>
-    © 2025 SpendWise | All rights reserved
+    © {{ current_year }} SpendWise | All rights reserved
   </footer>
 
-<script>
-  document.querySelector('.contact-form form').addEventListener('submit', function(event) {
-    event.preventDefault();
-    alert('Thank you for contacting us! We will get back to you soon.');
-    this.reset();
-  });
-</script>
 </body>
 </html>
