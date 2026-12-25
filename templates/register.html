@@ -52,7 +52,8 @@
           </div>
           <div class="form-group">
             <label>Password</label>
-            <input type="password" class="form-control" name="password" placeholder="Enter your password" required>
+            <input type="password" class="form-control" name="password" placeholder="Enter your password" autocomplete="new-password" minlength="8" pattern="(?=.*\p{L})(?=.*\d).{8,128}" title="At least 8 characters, with a letter and a number" required>
+            <small class="form-text text-muted">At least 8 characters, with a letter and a number. Don't use your name or email.</small>
           </div>
           <input type="hidden" name="g-recaptcha-response" id="g-recaptcha-response">
           {% if recaptcha_enabled %}

@@ -190,12 +190,8 @@
         <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
       </div>
       <div class="modal-body">
-        <form method="POST" action="/reset">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <input type="email" name="femail" class="form-control mb-2" placeholder="Registered Email" required />
-          <input type="password" name="pswd" class="form-control mb-2" placeholder="New Password" required />
-          <button type="submit" class="btn btn-success btn-block">Reset</button>
-        </form>
+        <p class="mb-2"><strong>Feature temporarily unavailable</strong></p>
+        <p class="mb-0">We're working on a safer way to reset your password. If you can't log in, please <a href="/contact">contact us</a>.</p>
       </div>
     </div>
   </div>

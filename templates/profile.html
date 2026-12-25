@@ -70,6 +70,26 @@
                         </div>
                         <input type="submit" class="btn btn-success btn-block" value="Save">
                     </form>
+
+                    <hr class="my-4">
+                    <h4 class="mb-3">Change Password</h4>
+                    <form method="POST" action="/change_password">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="form-group">
+                            <label for="current_password">Current Password</label>
+                            <input type="password" class="form-control" id="current_password" name="current_password" autocomplete="current-password" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="new_password">New Password</label>
+                            <input type="password" class="form-control" id="new_password" name="new_password" autocomplete="new-password" minlength="8" pattern="(?=.*\p{L})(?=.*\d).{8,128}" title="At least 8 characters, with a letter and a number" required>
+                            <small class="form-text text-muted">At least 8 characters, with a letter and a number. Don't use your name or email.</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="confirm_password">Confirm New Password</label>
+                            <input type="password" class="form-control" id="confirm_password" name="confirm_password" autocomplete="new-password" required>
+                        </div>
+                        <input type="submit" class="btn btn-success btn-block" value="Change Password">
+                    </form>
                 </div>
             </div>
         </div>

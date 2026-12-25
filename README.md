@@ -62,8 +62,10 @@ powerful expense tracking, analysis and visualization features.
             register.html
             home.html
             analysis.html
+            export_page.html
             profile.html
             contact.html
+            about.html
         static/
             css/
                 style.css
@@ -83,29 +85,32 @@ powerful expense tracking, analysis and visualization features.
    pip install -r requirements.txt
    ```
 
-3. Set the environment variable for the Flask secret key:
+3. Set the environment variables for the Flask secret key and Google reCAPTCHA:
 
    **Linux/macOS**  
    ```bash
-   export SECRET_KEY="your-secret-key"
-   export RECAPTCHA_ENABLED=True
+   export FLASK_SECRET_KEY="your-secret-key"
+   export RECAPTCHA_ENABLED=1
    export RECAPTCHA_SITE_KEY="your-site-key"
    export RECAPTCHA_SECRET_KEY="your-secret-key"
    ```
 
    **Windows (PowerShell)**  
    ```powershell
-   $env:SECRET_KEY="your-secret-key"
-   $env:RECAPTCHA_ENABLED="True"
+   $env:FLASK_SECRET_KEY="your-secret-key"
+   $env:RECAPTCHA_ENABLED="1"
    $env:RECAPTCHA_SITE_KEY="your-site-key"
    $env:RECAPTCHA_SECRET_KEY="your-secret-key"
-
    ```
+
+   > To run the app locally without reCAPTCHA keys, set `RECAPTCHA_ENABLED` to `0`.
 
 4. Run the application:  
    ```bash
    python main.py
    ```
+
+   The SQLite database (`expense.db`) and its tables are created automatically the first time the app starts.
 
 ## Features
 
@@ -117,13 +122,16 @@ Robust login and registration system with secure password management.
 
 - Passwords are **hashed using Werkzeug's security module** before being stored in the database.  
 - Sessions automatically expire after **20 minutes of inactivity**, with a user prompt before termination to ensure data safety.  
+- Users can tick **Remember me** at login to stay logged in for longer.  
+- New passwords must follow a **password policy**: 8 to 128 characters with at least one letter and one number, no common passwords, and no name or email inside.  
+- Changing the password from the profile page requires the **current password**.  
 
 
 ### 🛡️ CSRF Protection  
 All forms and delete operations are secured using CSRF tokens. The app includes CSRF protection headers for AJAX requests to prevent cross-site request forgery attacks.
 
 ### 🔐 Google reCAPTCHA v3 Integration  
-SpendWise implements Google reCAPTCHA v3 to prevent spam and malicious bot activity on the login, registration, and contact pages. This helps enhance the platform’s security and reliability.
+SpendWise implements Google reCAPTCHA v3 to prevent spam and malicious bot activity on the login and registration pages. This helps enhance the platform’s security and reliability.
 
 ### 💼 Expense Overview & Quick Actions  
 The home page provides a financial summary, recent records, and interactive tiles for earnings, spending, investments, and savings. Easily add new records using a streamlined modal form.
@@ -138,10 +146,10 @@ Dive deeper into your financial data through a suite of advanced, responsive plo
 Users can now generate and download a CSV report of their transactions for any custom date range directly from the dashboard. This allows for offline access, budgeting, or further analysis using spreadsheet tools.
 
 ### 👤 Profile Management  
-Update your name, email, and password from the profile page. All changes are securely validated and applied instantly.
+Update your name and email, or change your password, from the profile page. All changes are validated and applied instantly.
 
 ### 📬 Contact & Feedback  
-Easily reach out to the support team via phone, email, or address. You can also submit feedback or queries directly from the contact page.
+Submit feedback or queries through the form on the contact page. Messages are stored in the database.
 
 
 
@@ -162,7 +170,7 @@ The login page acts as the entry point to **SpendWise** and includes:
   The home page and other protected pages are accessible only after login.
 
 - **Password Recovery**:  
-  Users can reset their password using the **Forgot Password** option.
+  The **Forgot Password** option is temporarily unavailable, see below.
 
 - **Navigation Links**:  
   Users can access the **Register** or **About** page from here.
@@ -174,18 +182,10 @@ The login page acts as the entry point to **SpendWise** and includes:
     
 ### 🔑 2. Forgot Password
 
-If users forget their password, **SpendWise** offers a secure and simple way to reset it.
-- Users click on **"Forgot Password"** on the login screen.
-- They enter their **registered email address** and **new password**.
-- If the email exists in the system:
-  - The password is updated.
-  - The user is redirected back to the login page.
-- If the email does **not** exist:
-  - An alert notifies the user that the account was not found.
-- This helps prevent account lockout while maintaining security.
+> 🚧 *Temporarily unavailable. The old version did not verify the email address, so it has been turned off until reset links can be sent by email.*
 
-> ⚠️ *Note: Password reset does not perform email verification. Anyone with a known email address could potentially reset it.*
-> 🚧 *Upcoming: A secure password reset mechanism via email and email verification during registration are currently in development.*
+- Clicking **"Forgot Password"** on the login screen shows a notice with a link to the **Contact** page.
+- Logged in users can still change their password from the **Profile** page.
 
 <p align="center">
   <img src="images/Img2.png" alt="SpendWise Forgot Password Page" width="600"/>
@@ -198,12 +198,11 @@ The login page will be the gatekeeper to the webapp and responsible for securing
 New users can quickly register on **SpendWise** to begin tracking their finances.
 
 - Navigate to the **Register** page via the login screen.
-- Provide a **name**, **email**, and **password**.
+- Provide a **name**, **email**, and **password**. The password must follow the [password policy](#-secure-authentication).
 - If the email is not already in use:
   - The user is registered and redirected to the Home page.
 - If the email already exists:
-  - An alert informs the user to log in instead.
-- Users cannot access the register page once logged in (session-based restriction).
+  - An alert asks the user to use another email.
 - Users can also navigate to the  **Login** or **Contact** page for further support.
 
 > ✅ This ensures only unique accounts are created and simplifies onboarding.
@@ -246,7 +245,7 @@ New users can quickly register on **SpendWise** to begin tracking their finances
   - Expense trends over time  
   - Proportions of income vs. saving vs. investment
 - Designed to be **responsive and easy to read**, whether you're on desktop or mobile.
-- Charts can be **exported** in multiple formats for sharing or offline analysis.
+- Charts can be **downloaded as PNG images** for sharing or offline analysis.
 
 > 🔒 **Note:** Only accessible when logged in. All visualizations are personalized for the logged-in user.
 
@@ -262,9 +261,8 @@ New users can quickly register on **SpendWise** to begin tracking their finances
 - Each report includes:  
   - Date of transaction  
   - Category (Earning, Spend, Investment, Saving)  
-  - Sub-category (e.g., Rent, Salary, Mutual Funds)  
   - Amount  
-  - Notes/description
+  - Note (e.g., Rent, Salary, Mutual Funds)
 - Useful for **bookkeeping**, **monthly reviews**, or **financial summaries**.
 - The report is user-specific and accessible only to the logged-in user.
 - Ensures privacy and convenience by processing the data in-memory and triggering a download directly.
@@ -279,7 +277,9 @@ New users can quickly register on **SpendWise** to begin tracking their finances
 
 - View and manage your **personal details** like name and email in a clean, card-based layout.
 - Update your information securely—changes are reflected instantly and validated for correctness.
-- Includes password update functionality with proper validation.
+- **Change your password** by entering your current password and the new one twice:
+  - The current password must be correct.
+  - The new password must follow the [password policy](#-secure-authentication) and be different from the current one.
 - Only accessible to the **logged-in user**.
 <p align="center">
   <img src="images/Img11.png" alt="SpendWise Profile Page" width="600"/>
@@ -289,9 +289,12 @@ New users can quickly register on **SpendWise** to begin tracking their finances
 
 ### 📞 Contact Page
 
-- Get in touch with the SpendWise team through a sleek contact form.
+- Get in touch with the SpendWise team through a simple contact form.
 - Submit **queries, suggestions, or feedback** directly from the interface.
-- Includes fields for **name, email, phone**, and **message**.
+- Includes fields for **name, email, phone, subject**, and **message**. Phone and subject are optional.
+- Messages are saved in the `feedback` table of the database.
+
+> 🚧 *Upcoming: Messages will also be forwarded by email once a mailer is added.*
 
 <p align="center">
   <img src="images/Img12.png" alt="SpendWise Contact Page" width="600"/>

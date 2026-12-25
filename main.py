@@ -2,6 +2,7 @@ import csv
 import io
 import math
 import os
+import string
 import warnings
 from datetime import datetime, timedelta
 
@@ -35,6 +36,26 @@ warnings.filterwarnings("ignore")
 RECAPTCHA_ENABLED = os.environ.get("RECAPTCHA_ENABLED", "1") == "1"
 RECAPTCHA_SITE_KEY = os.environ.get("RECAPTCHA_SITE_KEY")
 RECAPTCHA_SECRET_KEY = os.environ.get("RECAPTCHA_SECRET_KEY")
+
+# Too easy to guess, even with numbers or symbols added at the end
+COMMON_PASSWORDS = {
+    "1q2w3e4r",
+    "1q2w3e4r5t",
+    "abc",
+    "abcd",
+    "admin",
+    "football",
+    "iloveyou",
+    "letmein",
+    "p@ssw0rd",
+    "p@ssword",
+    "passw0rd",
+    "password",
+    "qwerty",
+    "qwertyuiop",
+    "spendwise",
+    "welcome",
+}
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("FLASK_SECRET_KEY")
@@ -97,6 +118,27 @@ def verify_recaptcha(expected_action, min_score=0.5):
         and result.get("action") == expected_action
         and result.get("score", 0) >= min_score
     )
+
+
+def check_password_policy(password, name, email):
+    """Return what is wrong with a new password, or None if it is fine."""
+    if len(password) < 8:
+        return "Password must be at least 8 characters long!!"
+    if len(password) > 128:
+        return "Password can't be longer than 128 characters!!"
+    if not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
+        return "Password must have at least one letter and one number!!"
+
+    lowered = password.lower()
+    base_word = lowered.rstrip(string.digits + string.punctuation)
+    if lowered in COMMON_PASSWORDS or base_word in COMMON_PASSWORDS:
+        return "This password is too common, try another!!"
+
+    # Short names like "Al" are skipped, they show up in too many normal words
+    personal = name.lower().split() + [email.lower().split("@")[0]]
+    if any(len(word) >= 4 and word in lowered for word in personal):
+        return "Password can't contain your name or email!!"
+    return None
 
 
 def try_or(default, func, *args, **kwargs):
@@ -172,22 +214,6 @@ def login_validation():
     return redirect("/home")
 
 
-@app.route("/reset", methods=["POST"])
-def reset():
-    email = request.form.get("femail")
-    hashed_password = generate_password_hash(request.form.get("pswd"))
-    if not find_user_by_email(email):
-        flash("Invalid email address!!")
-        return redirect("/")
-    try:
-        query = "UPDATE user_login SET password = ? WHERE email = ?"
-        support.execute_query("insert", query, (hashed_password, email))
-        flash("Password has been changed!!")
-    except Exception:
-        flash("Something went wrong!!")
-    return redirect("/")
-
-
 @app.route("/register")
 def register():
     return render_template(
@@ -206,8 +232,12 @@ def registration():
     name = request.form.get("name")
     email = request.form.get("email")
     password = request.form.get("password")
-    if len(name) <= 5 or len(email) <= 10 or len(password) <= 5:
+    if len(name) <= 5 or len(email) <= 10:
         flash("Not enough data to register, try again!!")
+        return redirect("/register")
+    password_error = check_password_policy(password, name, email)
+    if password_error:
+        flash(password_error)
         return redirect("/register")
 
     hashed_password = generate_password_hash(password)
@@ -470,6 +500,33 @@ def update_profile():
         flash("Email updated!!")
     else:
         flash("Name updated!!")
+    return redirect("/profile")
+
+
+@app.route("/change_password", methods=["POST"])
+@login_required
+def change_password():
+    current_password = request.form.get("current_password", "")
+    new_password = request.form.get("new_password", "")
+    confirm_password = request.form.get("confirm_password", "")
+
+    saved_hash = find_user_by_email(current_user.email)[3]
+    password_error = check_password_policy(
+        new_password, current_user.username, current_user.email
+    )
+    if not check_password_hash(saved_hash, current_password):
+        flash("Current password is incorrect!!")
+    elif password_error:
+        flash(password_error)
+    elif new_password != confirm_password:
+        flash("New passwords do not match!!")
+    elif new_password == current_password:
+        flash("New password must be different from the current one!!")
+    else:
+        query = "UPDATE user_login SET password = ? WHERE user_id = ?"
+        hashed_password = generate_password_hash(new_password)
+        support.execute_query("insert", query, (hashed_password, current_user.id))
+        flash("Password has been changed!!")
     return redirect("/profile")
 
 
